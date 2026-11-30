@@ -56,8 +56,15 @@ window.TTCSpell = function(X){
   const learning = () => Object.entries(st().words).filter(([, r]) => r.b < MASTER);
   // The help fades as a word settles: see it (copy), build it from its own letters, then with extra letters, then type it.
   // The older child goes from seeing the word straight to typing it.
-  const modeFor = w => { const r = rec(w); if (!r || r.b === 0) return 'copy'; if (!younger()) return 'type'; return r.b === 1 ? 'tiles' : r.b === 2 ? 'tiles+' : 'type'; };
+  const modeFor = w => { const r = rec(w); if (!r || r.b === 0) return 'copy'; if (!younger()) return 'type'; return r.b <= 2 ? 'tiles' : r.b === 3 ? 'tiles+' : 'type'; };
   const PTS = {copy: 5, tiles: 10, 'tiles+': 12, type: 15};
+  // Easier for the younger child (Sam, 30 Nov 2026: "Hughie is finding the spelling app too hard, make it easier. plus more
+  // rewards"): 60% finishes the Daily Challenge (and opens Spell Strike), a second go on a wrong word with its first letter
+  // given, the letter tiles stay longer, fewer and shorter new words; and more rewards: streak bonuses, a bigger Daily
+  // Challenge bonus, a bonus for every word mastered, and a Bronze Medal from 60%.
+  const PASS = () => younger() ? 60 : 80;
+  const DAILY_BONUS = () => younger() ? 100 : 50, MASTER_BONUS = 30;
+  const streakPts = n => !younger() ? 0 : n === 3 ? 10 : n === 5 ? 20 : n >= 10 && n % 5 === 0 ? 25 : 0;
 
   /* ---------- speaking: the word, a sentence, then the word again, in a British voice ---------- */
   let voice = null;
@@ -88,17 +95,17 @@ window.TTCSpell = function(X){
   // brings it back tomorrow. Five steps right, on different days, and it is mastered; it still comes back after a month.
   function score(w, ok){
     const r = touch(w); r.n++; r.t = Date.now();
-    if (ok) { r.c++; if (r.last !== today()) { r.b = Math.min(MASTER, r.b + 1); r.last = today(); r.due = addDays(today(), r.b >= MASTER ? 30 : INTERVALS[r.b]); if (r.b >= MASTER && !r.m) r.m = Date.now(); } }
+    if (ok) { r.c++; if (r.last !== today()) { r.b = Math.min(MASTER, r.b + 1); r.last = today(); r.due = addDays(today(), r.b >= MASTER ? 30 : INTERVALS[r.b]); if (r.b >= MASTER && !r.m) { r.m = Date.now(); return 'mastered'; } } }
     else { r.b = 1; r.due = addDays(today(), 1); r.wrong = (r.wrong || 0) + 1; r.m = 0; }
   }
   // Today's new words: from the current rule, plus from the statutory list (school words first). Fixed once chosen.
   function newToday(){
     const s = st(), d = today();
     if (s.intro[d]) return s.intro[d];
-    const want = younger() ? [2, 1] : [3, 2], out = [];
+    const want = younger() ? [1, 1] : [3, 2], out = [], short = a => younger() ? a.slice().sort((x, y) => x[0].length - y[0].length) : a;
     for (const o of school()) if (out.length < want[0] + want[1] && !rec(o.w)) out.push(o.w);
-    const r = currentRule(); for (const [w] of (r ? r.words : [])) { if (out.length >= want[0]) break; if (!rec(w) && !out.includes(w)) out.push(w); }
-    let m = 0; for (const [w] of SP.lists[track()]) { if (m >= want[1]) break; if (!rec(w) && !out.includes(w) && !WORDS.get(w.toLowerCase()).rule) { out.push(w); m++; } }
+    const r = currentRule(); for (const [w] of short(r ? r.words : [])) { if (out.length >= want[0]) break; if (!rec(w) && !out.includes(w)) out.push(w); }
+    let m = 0; for (const [w] of short(SP.lists[track()])) { if (m >= want[1]) break; if (!rec(w) && !out.includes(w) && !WORDS.get(w.toLowerCase()).rule) { out.push(w); m++; } }
     s.intro[d] = out; const keys = Object.keys(s.intro).sort(); while (keys.length > 60) delete s.intro[keys.shift()];
     return out;
   }
@@ -107,7 +114,7 @@ window.TTCSpell = function(X){
   // The Daily Spelling Challenge: words due back first, then today's new words (seen first, then from sound later on),
   // then recent words to fill it up.
   function dailyItems(){
-    const size = younger() ? 10 : 15, nw = newToday().filter(w => !rec(w) || rec(w).b === 0);
+    const size = younger() ? 8 : 15, nw = newToday().filter(w => !rec(w) || rec(w).b === 0);
     const dueW = Object.entries(st().words).filter(([, r]) => r.b >= 1 && r.due <= today()).sort((a, b) => a[1].b - b[1].b || a[1].due.localeCompare(b[1].due)).map(([k]) => info(k).w);
     const pick = [...dueW.slice(0, Math.max(0, size - nw.length))];
     for (const w of shuffle(known())) { if (pick.length >= size - nw.length) break; if (!pick.includes(w)) pick.push(w); }
@@ -119,7 +126,7 @@ window.TTCSpell = function(X){
 
   /* ---------- today: the Daily Challenge, then the Bonus Round in order ---------- */
   const STEPS = [{k: 'clock', name: 'Beat the Clock', sub: 'Spell as many as you can in 60 seconds.'}, {k: 'learn', name: 'Learn the rule', sub: 'Hear 5 words that follow it.'}, {k: 'test', name: 'Spelling test', sub: 'Hear the sentence, spell the word. Then your points double!'}];
-  const dailyDone = () => { const d = st().daily[today()]; return !!(d && d.pct >= 80); };
+  const dailyDone = () => { const d = st().daily[today()]; return !!(d && d.pct >= PASS()); };
   const bonus = () => { const s = st(), d = today(); if (!s.bonus[d]) { s.bonus[d] = {xp: 0, steps: {}, heard: []}; const k = Object.keys(s.bonus).sort(); while (k.length > 60) delete s.bonus[k.shift()]; } return s.bonus[d]; };
   const stepAt = () => { const b = st().bonus[today()] || {steps: {}}; const i = STEPS.findIndex(x => !(b.steps || {})[x.k]); return i < 0 ? STEPS.length : i; };
 
@@ -133,12 +140,14 @@ window.TTCSpell = function(X){
     else if (kind === 'practice') items = (opts.words || poolFor(10)).map(w => ({w, mode: modeFor(w)}));
     if (kind === 'learn') { X.S.sp = {kind, rule: currentRule(), start: Date.now()}; X.go('splay'); return; }
     if (!items || !items.length) { X.toast('No words to practise yet.'); return; }
-    const P = X.S.sp = {kind, items, i: 0, input: '', answers: [], start: Date.now(), fb: null, ends: kind === 'clock' ? Date.now() + 60000 : 0};
+    const P = X.S.sp = {kind, items, i: 0, input: '', answers: [], streak: 0, bonusPts: 0, mastered: [], start: Date.now(), fb: null, ends: kind === 'clock' ? Date.now() + 60000 : 0};
     setup(P); X.go('splay'); sayWord(P.items[0].w);
     P.timer = setInterval(() => tick(P), 250);
   }
   function setup(P){
     const it = P.items[P.i]; P.input = ''; P.used = [];
+    if (it.retry && it.mode !== 'copy') { P.tiles = it.mode === 'type' ? null : shuffle(it.w.toLowerCase().split('').slice(1)); P.input = it.w[0].toLowerCase(); P.lock = 1; return; }
+    P.lock = 0;
     if (it.mode === 'copy' && !younger()) { P.tiles = null; return; }
     if (it.mode === 'copy' || it.mode === 'tiles' || it.mode === 'tiles+') {
       const letters = it.w.toLowerCase().split('');
@@ -155,7 +164,7 @@ window.TTCSpell = function(X){
   function key(k){
     const P = X.S.sp; if (!P || !P.items || P.done) return;
     const it = P.items[P.i];
-    if (k === 'back') { if (P.tiles && P.used.length) P.used.pop(); P.input = P.input.slice(0, -1); X.render(); return; }
+    if (k === 'back') { if (P.input.length <= (P.lock || 0)) return; if (P.tiles && P.used.length) P.used.pop(); P.input = P.input.slice(0, -1); X.render(); return; }
     if (k === 'ok') { check(); return; }
     if (P.input.length >= 24) return;
     P.input += k; X.render();
@@ -170,9 +179,20 @@ window.TTCSpell = function(X){
       return;
     }
     const counts = it.mode !== 'copy';
-    if (counts) score(it.w, ok); else touch(it.w);
-    P.answers.push({w: it.w, ok, mode: it.mode, got: P.input, counts, pts: ok ? PTS[it.mode] : 0});
-    if (ok) { X.sound('ok'); P.fb = {ok: true}; next(); return; }
+    // The younger child gets a second go at a word he got wrong, with its first letter given (not in a test or the clock).
+    if (!ok && counts && !it.retry && younger() && P.kind !== 'clock' && P.kind !== 'test') {
+      X.sound('bad'); P.streak = 0; P.fb = {retry: true, got: P.input}; it.retry = true; setup(P); X.render(); sayWord(it.w); return;
+    }
+    // Right on the second go counts as right, for half the points, and leaves the word where it was on the schedule.
+    let got = null;
+    if (counts) { if (it.retry && ok) touch(it.w); else got = score(it.w, ok); } else touch(it.w);
+    let pts = ok ? (it.retry ? Math.ceil(PTS[it.mode] / 2) : PTS[it.mode]) : 0, extra = 0, note = '';
+    if (counts && ok) { P.streak++; extra = streakPts(P.streak); if (extra) note = `🔥 ${P.streak} in a row! +${extra}`; }
+    else if (counts) P.streak = 0;
+    if (got === 'mastered' && younger()) { extra += MASTER_BONUS; P.mastered.push(it.w); note = `⭐ ${it.w} mastered! +${MASTER_BONUS}` + (note ? ` · ${note}` : ''); }
+    P.bonusPts += extra;
+    P.answers.push({w: it.w, ok, mode: it.mode, got: P.input, counts, pts: pts + extra, second: !!it.retry});
+    if (ok) { X.sound(extra ? 'win' : 'ok'); P.fb = {ok: true, note}; next(); return; }
     X.sound('bad');
     if (P.kind === 'clock') { P.fb = {ok: false, got: P.input, w: it.w}; next(); return; }
     // Wrong: show where, then put it right with the word in view, and it comes back once later.
@@ -198,14 +218,15 @@ window.TTCSpell = function(X){
     let xp = P.answers.reduce((t, a) => t + a.pts, 0), extra = [], prize = null, pb = null, dDone = false, bonusMsg = null;
     if (!stopped && kind === 'daily') {
       const prev = s.daily[today()];
-      if (pct >= 80 && !(prev && prev.pct >= 80)) { xp += 50; dDone = true; extra.push(`50 for finishing the Daily Spelling Challenge`); }
+      if (pct >= PASS() && !(prev && prev.pct >= PASS())) { xp += DAILY_BONUS(); dDone = true; extra.push(`${DAILY_BONUS()} for finishing the Daily Spelling Challenge`); }
       if (!prev || pct > prev.pct) s.daily[today()] = {pct, c, n};
-      prize = X.tierFor(pct);
-      if (pct >= 80) pb = bestCheck('daily', {ms, t: Date.now()}, 20);
+      prize = trophy(pct);
+      if (pct >= PASS()) pb = bestCheck('daily', {ms, t: Date.now()}, 20);
     }
     if (!stopped && kind === 'clock') pb = bestCheck('clock', {score: c, t: Date.now()}, 30);
     // a test best only counts once the test has its full number of words (early on there are not enough words learnt)
-    if (!stopped && kind === 'test') { prize = X.tierFor(pct); if (n >= (younger() ? 10 : 20)) pb = bestCheck('test', {pct, ms, t: Date.now()}, 30); }
+    if (!stopped && kind === 'test') { prize = trophy(pct); if (n >= (younger() ? 10 : 20)) pb = bestCheck('test', {pct, ms, t: Date.now()}, 30); }
+    if (P.bonusPts) extra.push(`${P.bonusPts} in streak and mastery bonuses`);
     if (pb && pb.x) { xp += pb.x; extra.push(`${pb.x} for a new personal best`); }
     // The Bonus Round: a step counts when played in its turn; the test is last and pays the round's points again.
     if (!stopped && dailyDone() && (kind === 'clock' || kind === 'test')) {
@@ -229,10 +250,12 @@ window.TTCSpell = function(X){
     s.rule = (currentRule() || {}).name || '';   // for the grown-ups' Sunday spelling email
     X.S.sessions.push(entry); X.ensureLogCur(); X.S.logCur.sessions.push(entry);
     if (!X.S.demo) Promise.all([X.saveProg(), X.saveLog()]).catch(X.saveFail);
-    X.S.spr = Object.assign({}, entry, {kind, prize, pb, extra, dDone, bonusMsg, newItems, unlocked, answers: P.answers});
+    X.S.spr = Object.assign({}, entry, {kind, prize, pb, extra, dDone, bonusMsg, newItems, unlocked, answers: P.answers, mastered: P.mastered});
     X.S.sp = null; X.go('sres');
     if (prize) { X.confetti(prize.id); X.sound('win'); } else if (pb && pb.x) X.confetti('gold');
   }
+  // The younger child's trophies start at 60%: a Bronze Medal from 60, the usual ones from 80.
+  const trophy = pct => X.tierFor(pct) || (younger() && pct >= 60 ? X.tierFor(70) : null);
   // A personal best: the first time only sets the mark; beating it pays.
   function bestCheck(k, v, pts){
     const s = st(), old = s.bests[k];
@@ -273,13 +296,13 @@ window.TTCSpell = function(X){
     const sentence = it.test ? `<p class="sp-sent">${esc(o.s).replace(new RegExp('\\b' + it.w.replace(/[-]/g, '\\-') + '\\b', 'i'), '<span class="sp-gap">?</span>')}</p>` : '';
     const showWord = it.mode === 'copy';
     const hook = (it.fixing || showWord) && SP.hooks[o.w.toLowerCase()] ? `<p class="sp-hook">Tip: ${esc(SP.hooks[o.w.toLowerCase()])}</p>` : '';
-    const fb = P.fb && !P.fb.ok ? `<div class="sp-fb" role="status"><p>Nearly! You wrote <span class="sp-got">${diff(P.fb.got, P.fb.w)}</span></p><p>It is <span class="sp-got">${diff(P.fb.got, P.fb.w, 'w')}</span>${it.fixing ? '. Now copy it.' : ''}</p></div>` : P.fb && P.fb.ok ? `<p class="sp-ok" role="status">✓ Right!</p>` : '';
+    const fb = P.fb && P.fb.retry ? `<div class="sp-fb" role="status"><p>So close! Have another go. The first letter is there for you.</p></div>` : P.fb && !P.fb.ok ? `<div class="sp-fb" role="status"><p>Nearly! You wrote <span class="sp-got">${diff(P.fb.got, P.fb.w)}</span></p><p>It is <span class="sp-got">${diff(P.fb.got, P.fb.w, 'w')}</span>${it.fixing ? '. Now copy it.' : ''}</p></div>` : P.fb && P.fb.ok ? `<p class="sp-ok" role="status">✓ Right!${P.fb.note ? ` <span class="sp-combo">${esc(P.fb.note)}</span>` : ''}</p>` : '';
     const slots = P.tiles ? `<div class="sp-slots">${it.w.split('').map((_, i) => `<span>${esc(P.input[i] || '')}</span>`).join('')}</div>` : `<div class="sp-typed">${esc(P.input) || '&nbsp;'}<i class="sp-caret"></i></div>`;
     const pad = P.tiles ? `<div class="sp-tiles">${P.tiles.map((c, i) => `<button class="sp-tile" data-act="sp-tile" data-i="${i}" ${P.used.includes(i) ? 'disabled' : ''}>${esc(c)}</button>`).join('')}</div><div class="sp-row"><button class="btn ghost" data-act="sp-key" data-k="back">⌫ Undo</button></div>`
       : `<div class="sp-kb">${['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].map(r => `<div>${r.split('').map(c => `<button data-act="sp-key" data-k="${c}">${c}</button>`).join('')}</div>`).join('')}<div><button data-act="sp-key" data-k="-" aria-label="Hyphen">-</button><button class="wide" data-act="sp-key" data-k="back" aria-label="Delete">⌫</button><button class="ok" data-act="sp-key" data-k="ok" aria-label="Check">✓ Check</button></div></div>`;
     return `<header class="top"><div class="brand">${X.logo()}<span>Spelling</span></div><div class="top-right"><span class="me-chip">${X.avatar(X.S.me, 34)}<span>${esc(X.S.me.name)}</span></span></div></header>
     <section class="sp-play">
-      <div class="play-top"><div class="info"><span>${name}</span><span class="num rc-clock" id="sp-time">${P.kind === 'clock' ? Math.ceil(Math.max(0, P.ends - Date.now()) / 1000) + 's' : X.fmtClock(Date.now() - P.start)}</span>${bestTxt ? `<span class="muted num">${bestTxt}</span>` : ''}</div><button class="btn ghost small" data-act="sp-quit">Stop</button></div>
+      <div class="play-top"><div class="info"><span>${name}</span><span class="num rc-clock" id="sp-time">${P.kind === 'clock' ? Math.ceil(Math.max(0, P.ends - Date.now()) / 1000) + 's' : X.fmtClock(Date.now() - P.start)}</span>${bestTxt ? `<span class="muted num">${bestTxt}</span>` : ''}${younger() && P.streak >= 2 ? `<span class="sp-combo">🔥 ${P.streak} in a row</span>` : ''}</div><button class="btn ghost small" data-act="sp-quit">Stop</button></div>
       <div class="pbar-wrap"><div class="pbar" role="progressbar" aria-label="How much is left"><span style="width:${(P.kind === 'clock' ? frac : frac) * 100}%"></span></div><b class="num">${label}</b></div>
       <div class="sp-card sticker">
         ${fb}
@@ -315,6 +338,7 @@ window.TTCSpell = function(X){
       <div><span class="score num">${big1}</span> <span class="muted" style="font-weight:800">${sub}</span></div>
       ${pbLine}
       <p class="callout mint">+${r.xp} ${X.ptsName()}${r.extra.length ? ` (including ${r.extra.join(' and ')})` : ''}</p>
+      ${(r.mastered || []).length ? `<p class="callout mint">⭐ Mastered: ${r.mastered.map(w => big(w, 'sm')).join(', ')}!</p>` : ''}
       ${next}${wrong}${X.resultItems(r)}
       <div class="row" style="margin-top:14px"><button class="btn big" data-act="sp-again">Again</button><button class="btn ghost" data-act="go" data-to="spell">Spelling home</button></div>
     </div></section>`;
@@ -325,7 +349,7 @@ window.TTCSpell = function(X){
     const btn = (k, label) => `<button class="btn" data-act="sp-start" data-k="${k}">${label}</button>`;
     const head = !dd ? {t: "Today's spelling", x: `The Daily Spelling Challenge first. Then the Bonus Round, in order, for double ${pts}.`}
       : i < STEPS.length ? {t: "Today's spelling done!", x: `Want more ${pts}? Do the Bonus Round in order for double.`} : {t: 'Bonus Round complete!', x: `All done! +${b.bonusXp || b.xp} extra ${pts} today.`};
-    const rows = [row(1, 'Daily Spelling Challenge', dd ? `Done today: ${d.pct}%.` : d ? `Best today ${d.pct}%. Get 80% to finish.` : `${Math.max(newToday().length, Math.min(known().length + newToday().length, younger() ? 10 : 15))} words, ${newToday().length} of them new. 80% = +50 ${pts}.`, dd ? 'done' : 'now', dd ? '' : btn('daily', d ? 'Try again' : 'Start'))];
+    const rows = [row(1, 'Daily Spelling Challenge', dd ? `Done today: ${d.pct}%.` : d ? `Best today ${d.pct}%. Get ${PASS()}% to finish.` : `${Math.max(newToday().length, Math.min(known().length + newToday().length, younger() ? 8 : 15))} words, ${newToday().length} of them new. ${PASS()}% = +${DAILY_BONUS()} ${pts}.`, dd ? 'done' : 'now', dd ? '' : btn('daily', d ? 'Try again' : 'Start'))];
     STEPS.forEach((s, k) => { const isDone = dd && i > k, isNow = dd && i === k;
       const sub = s.k === 'learn' ? (isDone ? 'Done.' : `${currentRule().name}. ${isNow && (b.heard || []).length ? `${b.heard.length} heard so far.` : s.sub}`) : isDone ? 'Done.' : s.sub;
       rows.push(row(k + 2, s.name, sub, isDone ? 'done' : isNow ? 'now' : 'locked', isNow ? btn(s.k, 'Start') : '')); });

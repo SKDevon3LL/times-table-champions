@@ -1263,7 +1263,7 @@ function collectionCard(p){
   const id = skinId(); if (id === 'classic') return '';
   const n = itemsOwned(p), sel = S.v.item, open = gameOpen(p), mins = Math.ceil((GAME_MS - gameUsed(p)) / 60000);
   const goal = open ? `<div class="callout mint unlock"><div><b>${id === 'eras' ? 'Your stadium show is open!' : strikeGame() ? 'Spell Strike is ready!' : 'The jungle gold is waiting!'}</b> ${mins} minutes of play left.</div><button class="btn" data-act="game">${id === 'eras' ? 'Go on stage' : strikeGame() ? 'Play Spell Strike' : 'Start the Gold Run'}</button></div>`
-    : trailWon(p) && strikeGame() && !spellToday() ? `<p class="callout">Trail complete! Spell Strike opens once you finish today's Daily Spelling Challenge with 80% or more.</p>`
+    : trailWon(p) && strikeGame() && !spellToday() ? `<p class="callout">Trail complete! Spell Strike opens once you finish today's Daily Spelling Challenge.</p>`
     : (n >= TRAIL_STOPS || reciteAllDone(p)) && !gameApproved(S.me) ? `<p class="callout">Trail complete! Your ${id === 'eras' ? 'stadium show' : gameName()} is waiting for a grown-up to approve it.</p>`
     : `<p class="muted small">Win ${TRAIL_STOPS - n} more troph${TRAIL_STOPS - n === 1 ? 'y' : 'ies'} by Sunday to unlock ${id === 'eras' ? 'your stadium show' : strikeGame() ? 'Spell Strike' : 'the Jungle Gold Run'}.</p>`;
   if (id === 'eras') {
