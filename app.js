@@ -198,7 +198,9 @@ async function onRemoteChange(){
   if (S.me) {
     const fresh = S.players.find(p => p.id === S.me.id);
     if (fresh) { S.me = fresh; applySkin(fresh); }
-    if (!S.play) {
+    // Never swap the record out mid-session (a game, spelling or fractions): words and answers from this session not yet
+    // saved would be lost. Spelling did, so new words never stuck (9 Dec 2026). The next sync after it ends reloads it.
+    if (!S.play && !S.sp && !S.fd) {
       const d = await loadPlayerData(S.me.id);
       S.prog = d.prog; S.sessions = d.sessions; S.logins = d.logins;
       const cur = d.logs.find(l => l.id === `${S.me.id}-${monthStr()}`);
