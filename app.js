@@ -80,6 +80,8 @@ function mergeDoc(path, a, b){
     ['xp', 'logins', 'lastLogin', '_t', 'trailReset'].forEach(k => { r[k] = mx(k); });
     if ((a.gameTrail || 0) !== (b.gameTrail || 0)) { const w = (a.gameTrail || 0) > (b.gameTrail || 0) ? a : b; r.gameTrail = w.gameTrail; r.gameMs = w.gameMs || 0; }
     else r.gameMs = Math.max(a.gameMs || 0, b.gameMs || 0);
+    if ((a.gameDay || '') !== (b.gameDay || '')) { const w = (a.gameDay || '') > (b.gameDay || '') ? a : b; r.gameDay = w.gameDay; r.gameDayMs = w.gameDayMs || 0; }
+    else r.gameDayMs = Math.max(a.gameDayMs || 0, b.gameDayMs || 0);
     r.facts = {};
     for (const k of uniq([...Object.keys(a.facts || {}), ...Object.keys(b.facts || {})])) {
       const x = (a.facts || {})[k], y = (b.facts || {})[k];
@@ -98,7 +100,8 @@ function mergeDoc(path, a, b){
     r.reciteBest = Object.assign({}, b.reciteBest); for (const [k, v] of Object.entries(a.reciteBest || {})) if (!r.reciteBest[k] || v.ms < r.reciteBest[k].ms) r.reciteBest[k] = v;
     // Reward games: Hughie's Outdoor Shop goes with the copy that has bought or used more (shop.n); gold is the higher.
     if (a.game || b.game) { const ga = a.game || {}, gb = b.game || {}; r.game = Object.assign({}, gb, ga); r.game.gold = Math.max(ga.gold || 0, gb.gold || 0);
-      if (ga.shop || gb.shop) r.game.shop = ((ga.shop || {}).n || 0) >= ((gb.shop || {}).n || 0) ? (ga.shop || gb.shop) : gb.shop; }
+      if (ga.shop || gb.shop) r.game.shop = ((ga.shop || {}).n || 0) >= ((gb.shop || {}).n || 0) ? (ga.shop || gb.shop) : gb.shop;
+      if (ga.strikeTT || gb.strikeTT) r.game.strikeTT = ((ga.strikeTT || {}).tries || 0) >= ((gb.strikeTT || {}).tries || 0) ? (ga.strikeTT || gb.strikeTT) : gb.strikeTT; }
     if (a.spell || b.spell) r.spell = window.TTCSpellMerge ? window.TTCSpellMerge(a.spell, b.spell) : (a.spell || b.spell);
     if (a.fd || b.fd) r.fd = window.TTCFracMerge ? window.TTCFracMerge(a.fd, b.fd) : (a.fd || b.fd);
     r.badges = Object.assign({}, b.badges); for (const [k, v] of Object.entries(a.badges || {})) if (!r.badges[k] || v < r.badges[k]) r.badges[k] = v;
@@ -739,7 +742,7 @@ function scrRecite(){
       return `<button class="rc-tile ${t === sug ? 'sug' : ''} ${n >= RECITE_GAME ? 'full' : ''} ${today.has(t) ? 'today' : ''}" data-act="recite-go" data-t="${t}" aria-label="${rName(t).replace(/^t/, 'T')}, ${today.has(t) ? 'said today, ' : ''}said ${wk} times this week"><b>${today.has(t) ? '✓ ' : ''}${rTile(t)}</b><span class="rc-dots" aria-hidden="true">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>${wk ? `<small>${wk} this week</small>` : ''}${reciteBest(p, t) ? `<small>Best ${fmtClock(reciteBest(p, t).ms)}</small>` : ''}</button>`; }).join('');
     return `${topbar('')}<div class="parent-head"><div><p class="eyebrow">Today's work</p><h1 class="mega sm">Say it out loud</h1><p class="lede">Say every table today. Say each line, like "2 times 3 is 6". It goes green when I hear you.</p></div></div>
       <p class="callout ${left ? '' : 'mint'}">${left ? `<b>${today.size} of ${RECITE_TABLES.length}</b> said today. ${left} to go.` : `All ${RECITE_TABLES.length} tables said today!`}</p>
-      <ul class="rc-rules"><li>Beat your best time: <b>bonus ${pts}</b></li><li>3 in a row: <b>bonus ${pts}</b></li><li>6 times this week: <b>more ${pts}</b></li><li>Every table 3 times: <b>${skinId() === 'classic' ? 'a star week' : 'your game opens'}</b></li></ul>
+      <ul class="rc-rules"><li>Beat your best time: <b>bonus ${pts}</b></li><li>3 in a row: <b>bonus ${pts}</b></li><li>6 times this week: <b>more ${pts}</b></li><li>Every table 3 times: <b>${skinId() === 'classic' ? 'a star week' : dailyClock() ? `more ${pts}` : 'your game opens'}</b></li></ul>
       ${all && skinId() !== 'classic' ? `<p class="callout mint">Every table said 3 times this week!${gameOpen(p) ? ` <button class="btn small" data-act="game">Play now</button>` : gameApproved(S.me) ? '' : ' Your game is waiting for a grown-up to approve it.'}</p>` : ''}
       <div class="rc-tiles">${tiles}</div>`;
   }
@@ -802,8 +805,8 @@ function startMethodStep(id){
 }
 function gameBanner(p){
   if (!gameOpen(p)) return '';
-  return `<div class="today sticker game-ready"><div><p class="eyebrow">${itemsOwned(p) >= TRAIL_STOPS ? 'You completed the trail' : 'You said every table 3 times'}</p><h2>${skinId() === 'eras' ? 'Your stadium show is ready!' : strikeGame() ? 'Spell Strike is ready!' : 'The jungle gold is waiting!'}</h2>
-    <p>${Math.ceil((GAME_MS - gameUsed(p)) / 60000)} minutes of play left. When they run out, a new trail starts.</p></div><button class="btn big" data-act="game">Play now</button></div>`;
+  return `<div class="today sticker game-ready"><div><p class="eyebrow">${dailyClock() ? "Today's work done" : itemsOwned(p) >= TRAIL_STOPS ? 'You completed the trail' : 'You said every table 3 times'}</p><h2>${skinId() === 'eras' ? 'Your stadium show is ready!' : strikeGame() ? 'Spell Strike is ready!' : 'The jungle gold is waiting!'}</h2>
+    <p>${dailyClock() ? esc(dayLine(p)) : `${Math.ceil((GAME_MS - gameUsed(p)) / 60000)} minutes of play left. When they run out, a new trail starts.`}</p></div><button class="btn big" data-act="game">Play now</button></div>`;
 }
 // The home screen's card: today's work, then the Bonus Round as a numbered list, the current step with its button and the
 // later ones locked until it is done.
@@ -1182,10 +1185,25 @@ const gameApproved = pl => !!pl && ((S.gameOK || {})[pl.id] || {}).status === 'a
 // so without this he could play it having done no spelling (Sam, 24 Nov 2026: "Yes, gate it").
 const spellToday = () => !SPL || !SPL.dailyDone || SPL.dailyDone();
 const trailWon = p => skinId() !== 'classic' && (itemsOwned(p) >= TRAIL_STOPS || reciteAllDone(p)) && gameUsed(p) < GAME_MS && gameApproved(S.me);
-const gameOpen = p => trailWon(p) && (!strikeGame() || spellToday());
-// On the spelling side Hughie's reward game is Spell Strike, the robot shooter (shooter.js; Sam, 27 Oct 2026). The times
-// tables keep the Jungle Gold Run.
-const strikeGame = () => skinId() === 'trail' && S.subject === 'spell';
+// Hughie's game runs on a DAILY clock (Sam, 11 Dec 2026: "limit the time on the game to 15 mins a day but more correct
+// work gets more time"): it opens each day once he has finished today's Daily Challenge, times tables or spelling, and a
+// grown-up has approved it. 15 minutes, plus a minute for every 5 right answers today (times tables and spelling), up to 30.
+// Jessica keeps the weekly trail and its 30 minutes.
+const DAY_BASE = 15, DAY_MAX = 30, DAY_PER = 5;
+const dailyClock = () => skinId() === 'trail';
+const rightToday = () => { const d = dayStr(); return (S.sessions || []).filter(e => dayStr(e.t) === d).reduce((t, e) => t + (e.c || 0), 0); };
+const dayMins = () => Math.min(DAY_MAX, DAY_BASE + Math.floor(rightToday() / DAY_PER));
+const dayUsed = p => p.gameDay === dayStr() ? (p.gameDayMs || 0) : 0;
+const dayLeftMs = p => dayMins() * 60000 - dayUsed(p);
+const workToday = p => todayDone(p) || !!(SPL && SPL.dailyDone && SPL.dailyDone());
+const gameLeftMs = p => dailyClock() ? dayLeftMs(p) : GAME_MS - gameUsed(p);
+const gameOpen = p => dailyClock() ? gameApproved(S.me) && workToday(p) && dayLeftMs(p) > 0 : trailWon(p);
+// what Hughie sees about his time, e.g. "17 minutes of play left today. 5 more right answers = 1 more minute."
+const dayLine = p => { const left = Math.max(0, Math.ceil(dayLeftMs(p) / 60000)), more = dayMins() < DAY_MAX ? DAY_PER - rightToday() % DAY_PER : 0;
+  return `${left} minute${left === 1 ? '' : 's'} of play left today.${more ? ` ${more} more right answer${more === 1 ? '' : 's'} = 1 more minute (up to ${DAY_MAX}).` : ` That's today's most (${DAY_MAX}).`}`; };
+// Hughie's reward game is Spell Strike, the robot shooter (shooter.js; Sam, 27 Oct 2026), on both sides since 11 Dec 2026
+// (Sam: "make that the game for his time table"). On the times tables side its supply drops ask times tables questions.
+const strikeGame = () => skinId() === 'trail';
 const gameName = () => skinId() === 'eras' ? 'Eras Stadium Show' : strikeGame() ? 'Spell Strike' : 'Jungle Gold Run';
 // Jessica's seven dresses change every trail; Hughie packs the same seven tools for the jungle.
 const trailDress = (p, i) => (Math.floor(trailStart(p) / (7 * 864e5)) * TRAIL_STOPS + i) % ERAS.length;
@@ -1264,7 +1282,10 @@ function toolSvg(i, size, locked){
 function collectionCard(p){
   const id = skinId(); if (id === 'classic') return '';
   const n = itemsOwned(p), sel = S.v.item, open = gameOpen(p), mins = Math.ceil((GAME_MS - gameUsed(p)) / 60000);
-  const goal = open ? `<div class="callout mint unlock"><div><b>${id === 'eras' ? 'Your stadium show is open!' : strikeGame() ? 'Spell Strike is ready!' : 'The jungle gold is waiting!'}</b> ${mins} minutes of play left.</div><button class="btn" data-act="game">${id === 'eras' ? 'Go on stage' : strikeGame() ? 'Play Spell Strike' : 'Start the Gold Run'}</button></div>`
+  const goal = dailyClock() && !open ? (!gameApproved(S.me) ? `<p class="callout">Spell Strike is waiting for a grown-up to approve it.</p>`
+      : !workToday(p) ? `<p class="callout">Finish today's Daily Challenge (times tables or spelling) to play Spell Strike: ${DAY_BASE} minutes, and more for every right answer.</p>`
+      : `<p class="callout">That's all your Spell Strike time for today. Come back tomorrow!</p>`)
+    : open ? `<div class="callout mint unlock"><div><b>${id === 'eras' ? 'Your stadium show is open!' : strikeGame() ? 'Spell Strike is ready!' : 'The jungle gold is waiting!'}</b> ${dailyClock() ? esc(dayLine(p)) : `${mins} minutes of play left.`}</div><button class="btn" data-act="game">${id === 'eras' ? 'Go on stage' : strikeGame() ? 'Play Spell Strike' : 'Start the Gold Run'}</button></div>`
     : trailWon(p) && strikeGame() && !spellToday() ? `<p class="callout">Trail complete! Spell Strike opens once you finish today's Daily Spelling Challenge.</p>`
     : (n >= TRAIL_STOPS || reciteAllDone(p)) && !gameApproved(S.me) ? `<p class="callout">Trail complete! Your ${id === 'eras' ? 'stadium show' : gameName()} is waiting for a grown-up to approve it.</p>`
     : `<p class="muted small">Win ${TRAIL_STOPS - n} more troph${TRAIL_STOPS - n === 1 ? 'y' : 'ies'} by Sunday to unlock ${id === 'eras' ? 'your stadium show' : strikeGame() ? 'Spell Strike' : 'the Jungle Gold Run'}.</p>`;
@@ -1404,7 +1425,7 @@ function resultItems(r){
     if (id === 'eras') { const e = ERAS[trailDress(S.prog, k)]; h += `<div class="callout item-new">${dressPhoto(trailDress(S.prog, k), 'big')}<div><b>New dress: ${esc(e.album)}!</b> ${esc(e.look)}</div></div>`; }
     else if (id === 'trail') { const j = JUNGLE[k], t = TOOLS[j.tool]; h += `<div class="callout item-new">${toolSvg(j.tool, 54)}<div><b>New tool: ${esc(t.name)}!</b> ${esc(t.use)} Camp ${k + 1} reached: ${esc(j.camp.toLowerCase())}.</div></div>`; }
   }
-  if (r.unlocked) h += gameApproved(S.me) ? `<div class="callout mint unlock"><div><b>You completed this week's trail!</b> The ${gameName()} is open: 30 minutes of play.</div><button class="btn" data-act="game">Play now</button></div>`
+  if (r.unlocked && !dailyClock()) h += gameApproved(S.me) ? `<div class="callout mint unlock"><div><b>You completed this week's trail!</b> The ${gameName()} is open: 30 minutes of play.</div><button class="btn" data-act="game">Play now</button></div>`
     : `<div class="callout"><b>You completed this week's trail!</b> Your ${gameName()} is waiting for a grown-up to approve it.</div>`;
   return h;
 }
@@ -1718,7 +1739,7 @@ function gamesParent(pls){
         <p>${eras ? 'She picks a dress and a song, then sings on a stadium stage to an original tune. Every right answer brings more fans in; 80,000 fans wins the MTV Award.' : 'He chops a path to the gold, one right answer per swing, then runs it back to the boat before the snakes, panthers and anacondas catch him.'}</p>
         <div class="looks" style="grid-template-columns:repeat(auto-fill,minmax(76px,1fr))">${pics.join('')}</div>
         <div class="row" style="margin-top:14px"><button class="btn small ghost" data-act="demo" data-id="${esc(pl.id)}" data-what="game">Play it</button>${approved ? `<span class="muted small">Approved${ok.by ? ' by ' + esc(ok.by) : ''}${ok.at ? ' ' + ago(ok.at) : ''}.</span><button class="btn small ghost" data-act="game-unapprove" data-id="${esc(pl.id)}">Take approval back</button>` : `<button class="btn small" data-act="game-approve" data-id="${esc(pl.id)}">Approve for ${esc(pl.name)}</button>`}</div>
-        ${eras ? '' : `<p class="muted small" style="margin-top:14px"><b>On the spelling side: Spell Strike.</b> A robot shooter. Spelling words right earns ammo, lives and new guns. The same approval covers it.</p><div class="row"><button class="btn small ghost" data-act="demo" data-id="${esc(pl.id)}" data-what="strike">Play Spell Strike</button></div>`}
+        ${eras ? '' : `<p class="muted small" style="margin-top:14px"><b>Hughie's game: Spell Strike.</b> A robot shooter, on both sides: its supply drops ask a spelling word or a times tables question. It opens each day once a Daily Challenge is done: ${DAY_BASE} minutes, plus 1 minute for every ${DAY_PER} right answers that day, up to ${DAY_MAX}. The same approval covers it.</p><div class="row"><button class="btn small ghost" data-act="demo" data-id="${esc(pl.id)}" data-what="strike">Play Spell Strike</button></div>`}
       </div>`;
     }).join('')}`;
 }
@@ -1746,10 +1767,10 @@ function demosParent(pls){
   return `<h2 class="sec">Try it yourself</h2>
     <p class="muted" style="margin:-6px 0 16px">Play anything as ${esc(pls.map(p => p.name).join(' or '))} to see what they see. Nothing you do here is saved to their progress, and the reward games open without a trail.</p>
     <div class="settings">${pls.map(pl => {
-      const sk = SKINS[pl.theme] || SKINS.classic, game = pl.theme === 'eras' ? 'Eras Stadium Show' : pl.theme === 'trail' ? 'Jungle Gold Run' : null;
+      const sk = SKINS[pl.theme] || SKINS.classic, game = pl.theme === 'eras' ? 'Eras Stadium Show' : pl.theme === 'trail' ? 'Spell Strike: times tables' : null;
       const b = (what, label, cls = 'ghost') => `<button class="btn small ${cls}" data-act="demo" data-id="${esc(pl.id)}" data-what="${what}">${esc(label)}</button>`;
       return `<div class="sticker"><div class="ov-head">${avatar(pl, 44)}<h3>As ${esc(pl.name)}</h3></div>
-        <div class="row" style="margin-top:12px">${b('daily', sk.daily, '')}${b('practice', 'Practise')}${b('test', 'Take a test')}${b('clock', 'Beat the Clock')}${b('explore', 'Explore')}${b('recite', 'Say it out loud')}${b('spell', 'Spelling')}${game ? b('game', game, '') : ''}${pl.theme === 'trail' ? b('strike', 'Spell Strike', '') : ''}</div></div>`;
+        <div class="row" style="margin-top:12px">${b('daily', sk.daily, '')}${b('practice', 'Practise')}${b('test', 'Take a test')}${b('clock', 'Beat the Clock')}${b('explore', 'Explore')}${b('recite', 'Say it out loud')}${b('spell', 'Spelling')}${game ? b('game', game, '') : ''}${pl.theme === 'trail' ? b('strike', 'Spell Strike: spelling', '') : ''}</div></div>`;
     }).join('')}</div>`;
 }
 async function startDemo(id, what){
@@ -1830,9 +1851,23 @@ function gameQuestion(){
   for (const d of [x, -x, y, -y, 1, -1, 10, -10, 2].sort(() => Math.random() - .5)) { if (opts.size >= 3) break; if (ans + d > 0) opts.add(ans + d); }
   return {text:`${x} × ${y}`, ans, choices:[...opts].sort(() => Math.random() - .5)};
 }
+// Spell Strike's guns are shared by both sides: every word spelled right counts 1, every 2 times tables answers right count 1
+// (they come faster), counted from the day it became his times tables game, so it does not hand him every gun at once.
+// Answers in the game count too, but never move a fact or a word on its schedule.
+function strikeTT(p){ const g = p.game = p.game || {}, s = g.strikeTT = g.strikeTT || {from: (p.totals || {}).c || 0, right: 0, tries: 0}; return s; }
+function strikeSpell(p, demo){
+  const base = SPL && SPL.game ? SPL.game : {};
+  return Object.assign({}, base, {total: () => (base.total ? base.total() : 0) + (demo ? 0 : Math.floor((Math.max(0, ((p.totals || {}).c || 0) - strikeTT(p).from) + strikeTT(p).right) / 2))});
+}
+function strikeMaths(p, demo){
+  return {
+    question: () => { const q = gameQuestion(); return {text: q.text, ans: q.ans}; },
+    result: ok => { if (demo) return; const s = strikeTT(p); s.tries++; if (ok) s.right++; saveProg().catch(saveFail); },
+    week: () => { const since = weekStart(); return Math.floor((S.sessions || []).filter(e => e.t >= since && !/^(spell-|recite)/.test(e.mode || '')).reduce((t, e) => t + (e.c || 0), 0) / 2); }};
+}
 function scrGame(){
   return `<header class="top"><div class="brand">${logo()}<span>${gameName()}</span></div>
-    <div class="top-right"><span class="sync" id="game-clock">${S.demo ? 'Demo: nothing is saved' : Math.ceil((GAME_MS - gameUsed(S.prog)) / 60000) + ' min left'}</span><button class="btn ghost small" data-act="go" data-to="home">${S.demo ? 'Back to the Grown-ups area' : 'Finish for now'}</button></div></header>
+    <div class="top-right"><span class="sync" id="game-clock">${S.demo ? 'Demo: nothing is saved' : Math.max(1, Math.ceil(gameLeftMs(S.prog) / 60000)) + ' min left'}</span><button class="btn ghost small" data-act="go" data-to="home">${S.demo ? 'Back to the Grown-ups area' : 'Finish for now'}</button></div></header>
     <div id="game-host" class="game-host">${strikeGame() && !(window.TTCGames && window.TTCGames.strike) ? '<p class="muted" style="padding:40px;text-align:center">Loading Spell Strike…</p>' : ''}</div>`;
 }
 // Spell Strike draws in 3D (three.js, 600 KB), so its two files load only when it opens; sw.js keeps them for offline play.
@@ -1845,22 +1880,28 @@ const loadStrike = () => strikeLoad = strikeLoad || (async () => {
 async function startGame(){
   const p = S.prog, demo = !!S.demo, strike = strikeGame();
   if (!window.TTCGames || (!demo && !gameOpen(p))) { go('home'); return; }
-  if (!demo && p.gameTrail !== trailStart(p)) { p.gameTrail = trailStart(p); p.gameMs = 0; }
+  if (!demo && !dailyClock() && p.gameTrail !== trailStart(p)) { p.gameTrail = trailStart(p); p.gameMs = 0; }
+  if (!demo && dailyClock() && p.gameDay !== dayStr()) { p.gameDay = dayStr(); p.gameDayMs = 0; }
   p.game = p.game || {};
   S.screen = 'game'; render(); scrollTo(0, 0);
   if (strike && !(await loadStrike())) { if (S.screen === 'game') { toast('Spell Strike needs the internet the first time. Connect to Wi-Fi and try again.'); go('home'); } return; }
   if (S.screen !== 'game' || gameInst) return;   // left, or already open, while it loaded
   const api = {ask: gameQuestion, sound, soundOn: () => S.sound, audio: audioCtx, photo: photoOk(S.me.photo) ? S.me.photo : null, picture: familyPhoto, dressSvg, eras: ERAS, state: demo ? {} : p.game, save: () => { if (!demo) saveProg().catch(saveFail); }, points: () => p.xp || 0, ptsName,
-    timeLeft: () => demo ? null : GAME_MS - (p.gameMs || 0), exit: () => go('home'), demo, spell: SPL && SPL.game};
+    timeLeft: () => demo ? null : gameLeftMs(p), exit: () => go('home'), demo, spell: strike ? strikeSpell(p, demo) : SPL && SPL.game,
+    maths: strike && S.subject !== 'spell' ? strikeMaths(p, demo) : null};
   gameInst = (skinId() === 'eras' ? window.TTCGames.stage : strike ? window.TTCGames.strike : window.TTCGames.jungle)(document.getElementById('game-host'), api);
   if (demo) return;   // a grown-up's demo: no 30-minute clock, nothing saved
   let ticks = 0;
   gameTimer = setInterval(() => {
     if (document.visibilityState !== 'visible') return;
-    p.gameMs = (p.gameMs || 0) + 1000; ticks++;
-    const left = GAME_MS - p.gameMs, el = document.getElementById('game-clock');
+    if (dailyClock()) { if (p.gameDay !== dayStr()) { p.gameDay = dayStr(); p.gameDayMs = 0; } p.gameDayMs = (p.gameDayMs || 0) + 1000; } else p.gameMs = (p.gameMs || 0) + 1000;
+    ticks++;
+    const left = gameLeftMs(p), el = document.getElementById('game-clock');
     if (el) el.textContent = `${Math.max(1, Math.ceil(left / 60000))} min left`;
-    if (left <= 0) {
+    if (left <= 0 && dailyClock()) {
+      stopGame(); saveProg().catch(saveFail); go('home');
+      toast(dayMins() < DAY_MAX ? `That's your Spell Strike time for today! More right answers today earn more minutes, up to ${DAY_MAX}.` : `That's your ${DAY_MAX} minutes of Spell Strike for today. Come back tomorrow!`);
+    } else if (left <= 0) {
       stopGame(); p.trailReset = Date.now(); p.gameTrail = trailStart(p); p.gameMs = 0; saveProg().catch(saveFail);
       go('home'); toast("That's your 30 minutes! A new trail starts now: win 7 trophies to play again.");
     } else if (ticks % 15 === 0) saveProg().catch(saveFail);

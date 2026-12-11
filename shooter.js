@@ -670,6 +670,12 @@ function strike(host, api){
   const root = document.createElement('div'); root.className = 'ss'; host.appendChild(root);
   if (!T) { root.innerHTML = '<div class="ss-load">The game needs the internet the first time. Connect to Wi-Fi and try again.</div>'; return {destroy(){ root.remove(); }}; }
   const demo = !!api.demo, spell = api.spell || null;
+  // On the times tables side (Sam, 11 Dec 2026: "make that the game for his time table") every supply drop asks a times
+  // tables question, typed on a number pad. The guns are the same on both sides: app.js counts them.
+  const maths = api.maths || null, L = maths
+    ? {btn: 'MATHS', act: 'answer', word: 'question', words: 'questions', right: 'times tables answered right', do: 'Answer', more: 'Answer another'}
+    : {btn: 'SPELL', act: 'spell', word: 'word', words: 'words', right: 'words spelled right', do: 'Spell', more: 'Spell another'};
+  const weekRight = () => demo ? 30 : maths && maths.week ? maths.week() : spell && spell.week ? spell.week() : 0;
   const st = api.state || {};
   const save = st.strike = Object.assign({zone: 1, best: {}, kills: 0, seen: [], games: 0}, st.strike || {});
   if (demo) save.zone = ENDLESS + 1;
@@ -688,7 +694,7 @@ function strike(host, api){
       <div class="ss-joy idle"><i></i><b>MOVE</b></div>
       <button class="ss-btn ss-fire" data-b="fire">FIRE</button><button class="ss-btn ss-aim" data-b="aim">AIM</button>
       <button class="ss-btn ss-reload" data-b="reload">RELOAD</button><button class="ss-btn ss-nade" data-b="nade">NADE<small></small></button>
-      <button class="ss-btn ss-spellbtn" data-b="spell"><span><b>📦</b>SPELL<small>for ammo</small></span></button>
+      <button class="ss-btn ss-spellbtn" data-b="spell"><span><b>📦</b>${L.btn}<small>for ammo</small></span></button>
       <button class="ss-btn ss-pausebtn" data-b="pause" aria-label="Pause">❚❚</button>
       <div class="ss-guns"></div>
     </div>
@@ -1071,11 +1077,11 @@ function strike(host, api){
   function reload(){ const g = gun(), a = ARM.ammo[g.id]; if (ARM.reload > 0 || ARM.swap > 0 || a.mag >= g.mag || a.res <= 0) return; ARM.reload = ARM.rmax = g.reload; snd.play('reload'); }
   function outOfAmmo(){
     snd.play('empty'); want.spell = true;
-    if (G.time - G.ammoHint > 5) { G.ammoHint = G.time; toast(ARM.cur === 'pistol' ? 'Tap SPELL for a supply drop!' : 'Out of ammo! Tap SPELL for a supply drop.'); }
+    if (G.time - G.ammoHint > 5) { G.ammoHint = G.time; toast(ARM.cur === 'pistol' ? `Tap ${L.btn} for a supply drop!` : `Out of ammo! Tap ${L.btn} for a supply drop.`); }
     if (ARM.cur !== 'pistol') ARM.toPistol = .5;
   }
   function throwNade(){
-    if (P.nades <= 0) { snd.play('empty'); toast('No grenades. Spell for more!'); want.spell = true; return; }
+    if (P.nades <= 0) { snd.play('empty'); toast(`No grenades. ${L.do} for more!`); want.spell = true; return; }
     P.nades--; const d = aimDir(0), m = new T.Mesh(nadeGeo, nadeMat); scene.add(m);
     nades.push({x: cam.position.x + d[0] * .6, y: cam.position.y - .25, z: cam.position.z + d[2] * .6, vx: d[0] * 14, vy: d[1] * 14 + 4, vz: d[2] * 14, t: 1.7, m}); snd.play('throw');
   }
@@ -1324,7 +1330,7 @@ function strike(host, api){
     G.hpK = 1 + zi * .12; G.dmgK = [.7, .8, .9, 1, 1.05, 1.1, 1.15][zi]; G.maxAlive = [5, 6, 7, 8, 9, 9, 10][zi];
     for (const r of [...bots]) { scene.remove(r.mesh.root); scene.remove(r.blob); if (r.laser) r.laser.m.visible = false; } bots.length = 0; bolts.length = 0; G.pending.length = 0; G.boss = null;
     for (const n of nades) scene.remove(n.m); nades.length = 0;
-    const week = demo ? 30 : spell && spell.week ? spell.week() : 0; G.weekPacks = Math.min(6, Math.floor(week / 5)); G.weekLives = Math.min(3, Math.floor(week / 10));
+    const week = weekRight(); G.weekPacks = Math.min(6, Math.floor(week / 5)); G.weekLives = Math.min(3, Math.floor(week / 10));
     P.x = W.start.x; P.z = W.start.z; P.yaw = 0; P.pitch = 0; P.hp = 100; P.lives = 3 + G.weekLives; P.nades = 2; P.inv = 2; P.dead = 0; P.vx = P.vz = 0; from.g = from.a = from.b = -1;
     ARM.have = haveGuns(); resetAmmo(); equip(ARM.have.includes(save.gun) ? save.gun : ARM.have[ARM.have.length - 1], true);
     G.wave = 0; G.score = 0; G.kills = 0; G.streak = 0; G.queue = []; G.mode = 'play'; G.runStart = G.time; save.games = (save.games || 0) + 1;
@@ -1602,7 +1608,7 @@ function strike(host, api){
   }
   function showBreak(first){
     hideBreak(); const el = document.createElement('div'); el.className = 'ss-break';
-    el.innerHTML = `<div class="ss-breakt"></div><div class="ss-row">${first ? '' : '<button class="ss-ghost" data-a="bonus">📦 Bonus crate: spell a word</button>'}<button class="ss-ghost" data-a="nextwave">${first ? 'Start now ▶' : 'Next wave ▶'}</button></div>`;
+    el.innerHTML = `<div class="ss-breakt"></div><div class="ss-row">${first ? '' : `<button class="ss-ghost" data-a="bonus">📦 Bonus crate: ${L.act} a ${L.word}</button>`}<button class="ss-ghost" data-a="nextwave">${first ? 'Start now ▶' : 'Next wave ▶'}</button></div>`;
     root.insertBefore(el, ovMenu);
   }
   function hideBreak(){ const el = $('.ss-break'); if (el) el.remove(); }
@@ -1610,11 +1616,14 @@ function strike(host, api){
   /* ---------- the spelling: a word from his own list, built from letter tiles ---------- */
   const SP = {open: false};
   function pickWord(){
+    if (maths) { let q = null; try { q = maths.question(); } catch (e) { console.warn('maths question', e); }
+      if (!q) { const a = 2 + Math.floor(Math.random() * 11), b = 2 + Math.floor(Math.random() * 11); q = {text: `${a} × ${b}`, ans: a * b}; }
+      return {math: true, q: q.text, w: String(q.ans), tiles: '1234567890'.split('')}; }
     if (spell && spell.word) { try { const o = spell.word(); if (o && o.w) return o; } catch (e) { console.warn('spell word', e); } }
     const w = pick(FALLBACK_WORDS); return {w, s: '', mode: 'tiles', tiles: shuffle(w.split(''))};
   }
   function say(parts){
-    const w = SP.item && SP.item.w; if (!w) return;
+    const w = SP.item && SP.item.w; if (!w || SP.item.math) return;
     try { if (parts && spell && spell.parts) spell.parts(w); else if (spell && spell.say) spell.say(w); else if (window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(w); u.lang = 'en-GB'; u.rate = .8; speechSynthesis.speak(u); } } catch {}
   }
   function openSpell(reason, need = 1){
@@ -1645,12 +1654,21 @@ function strike(host, api){
     const it = SP.item, w = it.w, head = SP.reason === 'continue' ? `KEEP GOING: WORD ${Math.min(SP.done + 1, SP.need)} OF ${SP.need}` : SP.reason === 'bonus' ? 'BONUS CRATE' : 'SUPPLY DROP';
     if (SP.won) {
       const g = SP.got || {}, chips = [g.packs ? `+${g.packs} ammo pack${g.packs > 1 ? 's' : ''}` : '', g.nades ? `+${g.nades} grenade` : '', g.heal ? 'Health full' : '', g.lives ? '+1 life ❤️' : ''].filter(Boolean);
-      const more = SP.reason === 'continue' ? (SP.done < SP.need ? '<button class="ss-go" data-a="next">Next word ▶</button>' : '<button class="ss-go" data-a="close">Keep fighting ▶</button>')
-        : '<button class="ss-go" data-a="close">Back to the fight ▶</button><button data-a="more">Spell another</button>';
-      ovSpell.innerHTML = `<div class="ss-spell"><p class="eb">${head}</p><h2>${SP.won === 'right' ? '✓ Right! Crate open!' : '✓ Crate open!'}</h2><div class="word">${esc(w)}</div>
+      const more = SP.reason === 'continue' ? (SP.done < SP.need ? `<button class="ss-go" data-a="next">Next ${L.word} ▶</button>` : '<button class="ss-go" data-a="close">Keep fighting ▶</button>')
+        : `<button class="ss-go" data-a="close">Back to the fight ▶</button><button data-a="more">${L.more}</button>`;
+      ovSpell.innerHTML = `<div class="ss-spell"><p class="eb">${head}</p><h2>${SP.won === 'right' ? '✓ Right! Crate open!' : '✓ Crate open!'}</h2><div class="word">${esc(it.math ? `${it.q} = ${w}` : w)}</div>
         ${chips.length ? `<div class="ss-reward">${chips.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
         ${SP.newGuns.length ? `<p class="ss-streak">NEW GUN UNLOCKED: ${esc(SP.newGuns.map(id => GUNS.find(x => x.id === id).name).join(', '))}!</p>` : ''}
         <p class="ss-streak">${esc(streakLine())}</p><div class="tools">${more}</div></div>`;
+      return;
+    }
+    if (it.math) {
+      const fbm = SP.peek ? `<div class="fb no">Not quite. ${esc(it.q)} = <b>${esc(w)}</b>. Remember it…</div>` : SP.fix ? '<div class="fb no">Now type it from memory.</div>' : '<div class="fb"></div>';
+      ovSpell.innerHTML = `<div class="ss-spell"><p class="eb">${head}</p><h2>${SP.fix ? 'Try it again' : 'Answer to open the crate'}</h2>
+        <div class="word">${esc(it.q)} = ${esc(SP.input || '?')}</div>${fbm}
+        <div class="tiles">${SP.tiles.map((c, i) => `<button class="tile" data-a="tile" data-i="${i}" ${SP.peek ? 'disabled' : ''}>${esc(c)}</button>`).join('')}</div>
+        <div class="tools"><button data-a="undo">⌫ Undo</button><button class="ss-go" data-a="ok" ${SP.input && !SP.peek ? '' : 'disabled'}>OK ✓</button>${SP.reason === 'continue' ? '<button data-a="base">Back to base</button>' : '<button data-a="skip">Back to the fight</button>'}</div>
+        <p class="prog">${esc(streakLine())}</p></div>`;
       return;
     }
     // The word is never on screen while he builds it (Sam, 24 Nov 2026: "why does the word appear on the screen!!!!").
@@ -1668,18 +1686,24 @@ function strike(host, api){
   // Show the right spelling for 4 seconds, then hide it. The tiles wait until it has gone.
   function peek(){ const it = SP.item; SP.peek = true; drawSpell(); clearTimeout(SP.peekT);
     SP.peekT = setTimeout(() => { if (SP.open && SP.item === it && !SP.won) { SP.peek = false; drawSpell(); } }, 4000); }
-  function tile(i){ if (SP.won || SP.peek || SP.used.includes(i)) return; SP.used.push(i); SP.input += SP.tiles[i]; SP.msg = ''; snd.play('click', .5); if (SP.input.length >= SP.item.w.length) spellCheck(); else drawSpell(); }
-  function undo(){ if (SP.won || !SP.used.length) return; SP.used.pop(); SP.input = SP.input.slice(0, -1); drawSpell(); }
+  function tile(i){
+    if (SP.item && SP.item.math) { if (SP.won || SP.peek || SP.input.length >= 3) return; SP.input += SP.tiles[i]; snd.play('click', .5); drawSpell(); return; }
+    if (SP.won || SP.peek || SP.used.includes(i)) return; SP.used.push(i); SP.input += SP.tiles[i]; SP.msg = ''; snd.play('click', .5); if (SP.input.length >= SP.item.w.length) spellCheck(); else drawSpell(); }
+  function undo(){ if (SP.item && SP.item.math) { if (!SP.won && SP.input) { SP.input = SP.input.slice(0, -1); drawSpell(); } return; }
+    if (SP.won || !SP.used.length) return; SP.used.pop(); SP.input = SP.input.slice(0, -1); drawSpell(); }
   function spellKey(e){
     if (SP.won) { if (e.key === 'Enter') { e.preventDefault(); const b = ovSpell.querySelector('.ss-go'); if (b) b.click(); } return; }
+    if (SP.item && SP.item.math) { if (/^[0-9]$/.test(e.key)) { const i = SP.tiles.indexOf(e.key); if (i >= 0) tile(i); e.preventDefault(); }
+      else if (e.key === 'Backspace') { undo(); e.preventDefault(); } else if (e.key === 'Enter' && SP.input) { spellCheck(); e.preventDefault(); } return; }
     if (/^[a-zA-Z'-]$/.test(e.key)) { const i = SP.tiles.findIndex((c, j) => c === e.key.toLowerCase() && !SP.used.includes(j)); if (i >= 0) tile(i); e.preventDefault(); }
     else if (e.key === 'Backspace') { undo(); e.preventDefault(); }
   }
   function spellCheck(){
     const it = SP.item, ok = SP.input.toLowerCase() === it.w.toLowerCase();
     if (SP.fix) { if (ok) win('fixed'); else { snd.play('bad'); SP.input = ''; SP.used = []; SP.got1 = null; peek(); } return; }
-    try { if (spell && spell.result) spell.result(it.w, ok); else if (ok) save.words = (save.words || 0) + 1; } catch (e) { console.warn('spell result', e); }
+    try { if (it.math) { if (maths && maths.result) maths.result(ok); } else if (spell && spell.result) spell.result(it.w, ok); else if (ok) save.words = (save.words || 0) + 1; } catch (e) { console.warn('spell result', e); }
     if (ok) { win('right'); return; }
+    if (it.math) { snd.play('bad'); G.streak = 0; SP.fix = true; SP.input = ''; peek(); return; }
     snd.play('bad'); G.streak = 0; SP.got1 = SP.input; SP.fix = true; SP.input = ''; SP.used = []; peek(); say();
   }
   function win(how){
@@ -1745,7 +1769,7 @@ function strike(host, api){
     lobby: () => {
       const total = wordsTotal(), have = haveGuns(), next = GUNS.find(g => g.words > total), prev = [...GUNS].reverse().find(g => g.words <= total) || GUNS[0];
       const pct = next ? clamp((total - prev.words) / (next.words - prev.words), 0, 1) * 100 : 100;
-      const week = demo ? 30 : spell && spell.week ? spell.week() : 0, wp = Math.min(6, Math.floor(week / 5)), wl = Math.min(3, Math.floor(week / 10));
+      const week = weekRight(), wp = Math.min(6, Math.floor(week / 5)), wl = Math.min(3, Math.floor(week / 10));
       const card = (n, name, sub, cols, lock, label) => `<button class="ss-zone ${G.sel === n ? 'on' : ''} ${lock ? 'lock' : ''}" data-a="zone" data-z="${n}" style="--z1:${cols[0]};--z2:${cols[1]}"><span class="n">${label}</span><b>${esc(name)}</b><span>${esc(sub)}</span></button>`;
       const zones = ZONES.map((Z, i) => { const n = i + 1, b = save.best['z' + n]; return card(n, Z.name, n > save.zone ? `Clear zone ${n - 1} to unlock` : b && b.score ? `Best ${num(b.score)}` : `Boss: ${BOSSES[Z.boss].name}`, Z.card, n > save.zone, n); }).join('')
         + card(ENDLESS + 1, 'Endless Attack', save.zone <= ENDLESS ? 'Clear all 6 zones to unlock' : save.best.endless ? `Best: wave ${save.best.endless.wave}` : 'Every robot. Every boss.', ['#ff2e63', '#2a0a14'], save.zone <= ENDLESS, '∞');
@@ -1753,18 +1777,18 @@ function strike(host, api){
       const foes = sel ? Object.keys(sel.mix).map(k => `<span class="${save.seen.includes(k) ? '' : 'new'}">${esc(BOTS[k].name)}</span>`).join('') + `<span class="new">Boss: ${esc(BOSSES[sel.boss].name)}</span>` : '<span class="new">Every bad guy and every boss</span>';
       const guns = GUNS.map(g => { const ok = have.includes(g.id); return `<div class="ss-gun ${ok ? '' : 'lock'} ${next && g.id === next.id ? 'next' : ''}">${gunIcon(g, ok ? '#fff' : '#8a9496')}<b>${esc(g.name)}</b><small>${ok ? 'Unlocked' : `${g.words} words`}</small></div>`; }).join('');
       const ms = api.timeLeft ? api.timeLeft() : null, left = next ? next.words - total : 0;
-      return `<div class="ss-panel"><h1 class="ss-title">SPELL STRIKE</h1><p class="ss-tag">Robots have invaded! Spell words to power up.${demo ? ' <span class="ss-small">(Grown-ups demo: everything unlocked.)</span>' : ''}</p>
+      return `<div class="ss-panel"><h1 class="ss-title">SPELL STRIKE</h1><p class="ss-tag">Robots have invaded! ${maths ? 'Answer times tables' : 'Spell words'} to power up.${demo ? ' <span class="ss-small">(Grown-ups demo: everything unlocked.)</span>' : ''}</p>
         <div class="ss-cols"><div class="ss-card"><h3>Choose a zone</h3><div class="ss-zones">${zones}</div><div class="ss-foes">${foes}</div></div>
           <div class="ss-card"><h3>Your guns</h3><div class="ss-arsenal">${guns}</div><div class="ss-meter"><i style="width:${pct.toFixed(1)}%"></i></div>
-            <p class="ss-note">${next ? `Spell ${left} more word${left === 1 ? '' : 's'} right to unlock the ${esc(next.name)}.` : 'Every gun unlocked!'} <span class="ss-small">(${num(Math.min(total, 9999))} so far)</span></p>
-            <div class="ss-week">This week: ${week} word${week === 1 ? '' : 's'} spelled right = +${wp} ammo pack${wp === 1 ? '' : 's'} and +${wl} ${wl === 1 ? 'life' : 'lives'} at the start.</div></div></div>
+            <p class="ss-note">${next ? `${left} more right answer${left === 1 ? '' : 's'} to unlock the ${esc(next.name)}. Every spelling word counts 1, every 2 times tables count 1.` : 'Every gun unlocked!'} <span class="ss-small">(${num(Math.min(total, 9999))} so far)</span></p>
+            <div class="ss-week">This week: ${week} ${maths ? 'points from times tables' : L.right} = +${wp} ammo pack${wp === 1 ? '' : 's'} and +${wl} ${wl === 1 ? 'life' : 'lives'} at the start.</div></div></div>
         <div class="ss-row"><button class="ss-go" data-a="play">PLAY ▶</button><button class="ss-ghost" data-a="help">How to play</button><button class="ss-ghost" data-a="exit">Finish for now</button>
           ${ms != null ? `<span class="ss-small">${Math.max(1, Math.ceil(ms / 60000))} min of play left</span>` : ''}${save.kills ? `<span class="ss-small">Robots destroyed: ${num(save.kills)}</span>` : ''}</div></div>`;
     },
     help: () => `<div class="ss-panel"><h1 class="ss-title" style="font-size:clamp(34px,6vw,54px)">HOW TO PLAY</h1><div class="ss-help">
       <div><b>Move</b>Left thumb, anywhere on the left.</div><div><b>Look and aim</b>Drag on the right. Hold FIRE and drag to aim while you shoot.</div>
-      <div><b>📦 Spell for ammo</b>Tap SPELL. Spell the word right: 2 ammo packs, a grenade and full health.</div><div><b>❤️ Extra lives</b>Spell 3 words right in a row.</div>
-      <div><b>New guns</b>Every word you spell right, here or in your spelling, unlocks the next gun.</div><div><b>Bosses</b>Red ring or red laser? Get out of the way!</div>
+      <div><b>📦 ${L.do} for ammo</b>Tap ${L.btn}. Get it right: 2 ammo packs, a grenade and full health.</div><div><b>❤️ Extra lives</b>Get 3 right in a row.</div>
+      <div><b>New guns</b>Every right answer, spelling or times tables, here or in your practice, moves you towards the next gun.</div><div><b>Bosses</b>Red ring or red laser? Get out of the way!</div>
       <div><b>Keyboard</b>WASD move, mouse look, click fire, right-click aim, R reload, G grenade, E spell, Q swap gun.</div></div>
       <div class="ss-row"><button class="ss-go" data-a="back">Back</button></div></div>`,
     pause: () => `<div class="ss-panel" style="max-width:440px;text-align:center"><h1 class="ss-title" style="font-size:52px">PAUSED</h1>
@@ -1779,7 +1803,7 @@ function strike(host, api){
     over: () => { const b = save.best[G.endless ? 'endless' : 'z' + G.zone] || {};
       return `<div class="ss-panel" style="text-align:center"><h1 class="ss-title">KNOCKED OUT!</h1><p class="ss-tag">You reached wave ${G.wave}${G.endless ? '' : ' of ' + PER_ZONE}.</p>
         <div class="ss-card" style="max-width:520px;margin:0 auto">${G.newBest ? '<p class="ss-best" style="font-size:22px">NEW BEST SCORE!</p>' : ''}<p class="ss-note">Score <b>${num(G.score)}</b> · Best ${num(b.score || G.score)}</p><p class="ss-note">Robots destroyed: ${G.kills}</p></div>
-        <div class="ss-row" style="justify-content:center"><button class="ss-go" data-a="continue">📦 Spell 3 words to keep going</button><button class="ss-ghost" data-a="again">Start the zone again</button><button class="ss-ghost" data-a="base">Back to base</button></div></div>`; },
+        <div class="ss-row" style="justify-content:center"><button class="ss-go" data-a="continue">📦 ${L.do} 3 ${L.words} to keep going</button><button class="ss-ghost" data-a="again">Start the zone again</button><button class="ss-ghost" data-a="base">Back to base</button></div></div>`; },
   };
   const onClick = e => {
     const sb = e.target.closest('[data-b="spell"]'); if (sb) { if (playing()) openSpell('supply'); return; }
@@ -1801,6 +1825,7 @@ function strike(host, api){
       case 'parts': say(true); break;
       case 'tile': tile(+b.dataset.i); break;
       case 'undo': undo(); break;
+      case 'ok': if (SP.input && !SP.peek && !SP.won) spellCheck(); break;
       case 'skip': case 'close': closeSpell(); break;
       case 'more': if (SP.open) nextWord(); break;
       case 'next': nextWord(); break;
