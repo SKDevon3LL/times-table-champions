@@ -1185,11 +1185,11 @@ const gameApproved = pl => !!pl && ((S.gameOK || {})[pl.id] || {}).status === 'a
 // so without this he could play it having done no spelling (Sam, 24 Nov 2026: "Yes, gate it").
 const spellToday = () => !SPL || !SPL.dailyDone || SPL.dailyDone();
 const trailWon = p => skinId() !== 'classic' && (itemsOwned(p) >= TRAIL_STOPS || reciteAllDone(p)) && gameUsed(p) < GAME_MS && gameApproved(S.me);
-// Hughie's game runs on a DAILY clock (Sam, 11 Dec 2026: "limit the time on the game to 15 mins a day but more correct
-// work gets more time"): it opens each day once he has finished today's Daily Challenge, times tables or spelling, and a
-// grown-up has approved it. 15 minutes, plus a minute for every 5 right answers today (times tables and spelling), up to 30.
+// Hughie's game runs on a DAILY clock: it opens each day once he has finished today's Daily Challenge, times tables or
+// spelling, and a grown-up has approved it. 15 minutes a day in total (Sam, 11 Dec 2026: "15 total"; it first gave a minute
+// more for every 5 right answers, up to 30). Raise DAY_MAX above DAY_BASE to bring the earned minutes back.
 // Jessica keeps the weekly trail and its 30 minutes.
-const DAY_BASE = 15, DAY_MAX = 30, DAY_PER = 5;
+const DAY_BASE = 15, DAY_MAX = 15, DAY_PER = 5;
 const dailyClock = () => skinId() === 'trail';
 const rightToday = () => { const d = dayStr(); return (S.sessions || []).filter(e => dayStr(e.t) === d).reduce((t, e) => t + (e.c || 0), 0); };
 const dayMins = () => Math.min(DAY_MAX, DAY_BASE + Math.floor(rightToday() / DAY_PER));
@@ -1200,7 +1200,7 @@ const gameLeftMs = p => dailyClock() ? dayLeftMs(p) : GAME_MS - gameUsed(p);
 const gameOpen = p => dailyClock() ? gameApproved(S.me) && workToday(p) && dayLeftMs(p) > 0 : trailWon(p);
 // what Hughie sees about his time, e.g. "17 minutes of play left today. 5 more right answers = 1 more minute."
 const dayLine = p => { const left = Math.max(0, Math.ceil(dayLeftMs(p) / 60000)), more = dayMins() < DAY_MAX ? DAY_PER - rightToday() % DAY_PER : 0;
-  return `${left} minute${left === 1 ? '' : 's'} of play left today.${more ? ` ${more} more right answer${more === 1 ? '' : 's'} = 1 more minute (up to ${DAY_MAX}).` : ` That's today's most (${DAY_MAX}).`}`; };
+  return `${left} minute${left === 1 ? '' : 's'} of play left today.${more ? ` ${more} more right answer${more === 1 ? '' : 's'} = 1 more minute (up to ${DAY_MAX}).` : ''}`; };
 // Hughie's reward game is Spell Strike, the robot shooter (shooter.js; Sam, 27 Oct 2026), on both sides since 11 Dec 2026
 // (Sam: "make that the game for his time table"). On the times tables side its supply drops ask times tables questions.
 const strikeGame = () => skinId() === 'trail';
@@ -1283,7 +1283,7 @@ function collectionCard(p){
   const id = skinId(); if (id === 'classic') return '';
   const n = itemsOwned(p), sel = S.v.item, open = gameOpen(p), mins = Math.ceil((GAME_MS - gameUsed(p)) / 60000);
   const goal = dailyClock() && !open ? (!gameApproved(S.me) ? `<p class="callout">Spell Strike is waiting for a grown-up to approve it.</p>`
-      : !workToday(p) ? `<p class="callout">Finish today's Daily Challenge (times tables or spelling) to play Spell Strike: ${DAY_BASE} minutes, and more for every right answer.</p>`
+      : !workToday(p) ? `<p class="callout">Finish today's Daily Challenge (times tables or spelling) to play Spell Strike: ${DAY_MAX} minutes a day.</p>`
       : `<p class="callout">That's all your Spell Strike time for today. Come back tomorrow!</p>`)
     : open ? `<div class="callout mint unlock"><div><b>${id === 'eras' ? 'Your stadium show is open!' : strikeGame() ? 'Spell Strike is ready!' : 'The jungle gold is waiting!'}</b> ${dailyClock() ? esc(dayLine(p)) : `${mins} minutes of play left.`}</div><button class="btn" data-act="game">${id === 'eras' ? 'Go on stage' : strikeGame() ? 'Play Spell Strike' : 'Start the Gold Run'}</button></div>`
     : trailWon(p) && strikeGame() && !spellToday() ? `<p class="callout">Trail complete! Spell Strike opens once you finish today's Daily Spelling Challenge.</p>`
@@ -1739,7 +1739,7 @@ function gamesParent(pls){
         <p>${eras ? 'She picks a dress and a song, then sings on a stadium stage to an original tune. Every right answer brings more fans in; 80,000 fans wins the MTV Award.' : 'He chops a path to the gold, one right answer per swing, then runs it back to the boat before the snakes, panthers and anacondas catch him.'}</p>
         <div class="looks" style="grid-template-columns:repeat(auto-fill,minmax(76px,1fr))">${pics.join('')}</div>
         <div class="row" style="margin-top:14px"><button class="btn small ghost" data-act="demo" data-id="${esc(pl.id)}" data-what="game">Play it</button>${approved ? `<span class="muted small">Approved${ok.by ? ' by ' + esc(ok.by) : ''}${ok.at ? ' ' + ago(ok.at) : ''}.</span><button class="btn small ghost" data-act="game-unapprove" data-id="${esc(pl.id)}">Take approval back</button>` : `<button class="btn small" data-act="game-approve" data-id="${esc(pl.id)}">Approve for ${esc(pl.name)}</button>`}</div>
-        ${eras ? '' : `<p class="muted small" style="margin-top:14px"><b>Hughie's game: Spell Strike.</b> A robot shooter, on both sides: its supply drops ask a spelling word or a times tables question. It opens each day once a Daily Challenge is done: ${DAY_BASE} minutes, plus 1 minute for every ${DAY_PER} right answers that day, up to ${DAY_MAX}. The same approval covers it.</p><div class="row"><button class="btn small ghost" data-act="demo" data-id="${esc(pl.id)}" data-what="strike">Play Spell Strike</button></div>`}
+        ${eras ? '' : `<p class="muted small" style="margin-top:14px"><b>Hughie's game: Spell Strike.</b> A robot shooter, on both sides: its supply drops ask a spelling word or a times tables question. It opens each day once a Daily Challenge is done, for ${DAY_MAX} minutes a day.${DAY_MAX > DAY_BASE ? ` (${DAY_BASE}, plus 1 minute for every ${DAY_PER} right answers that day.)` : ''} The same approval covers it.</p><div class="row"><button class="btn small ghost" data-act="demo" data-id="${esc(pl.id)}" data-what="strike">Play Spell Strike</button></div>`}
       </div>`;
     }).join('')}`;
 }
