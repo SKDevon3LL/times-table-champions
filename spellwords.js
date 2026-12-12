@@ -122,6 +122,32 @@ rules: [
  ['effect', 'The medicine had a good effect.'], ['stationary', 'The car was stationary at the lights.'], ['stationery', 'Pens and pencils are stationery.'],
  ['dessert', 'We had ice cream for dessert.'], ['desert', 'Camels live in the desert.'], ['principal', 'The principal of the college made a speech.'],
  ['principle', 'Fairness is an important principle.'], ['past', 'We walked past the shop.'], ['passed', 'She passed her swimming test.']]},
+// ---------- Year 7 and up: more words for Jessica (Sam, 12 Dec 2026: "give Jessica more spelling words too") ----------
+{id:'y7tricky', track:'y56', name:'Tricky words for secondary school', kid:'Words that trip up even grown-ups. Look for the hard part: two c’s and two s’s in success, a finite in definite, a parent in apparently.', words:[
+ ['definitely', 'I will definitely come to your party.'], ['argument', 'My brother and I had an argument about the remote.'], ['successful', 'The cake sale was very successful.'],
+ ['separately', 'Wash the white clothes separately.'], ['technique', 'Practise the new swimming technique.'], ['tomorrow', 'We have a science test tomorrow.'],
+ ['unnecessary', 'It is unnecessary to shout.'], ['paragraph', 'Start a new paragraph for each idea.'], ['apparently', 'Apparently it will snow tomorrow.'],
+ ['beautiful', 'The sunset was beautiful.'], ['anonymous', 'The note was anonymous.'], ['occurrence', 'Snow is a rare occurrence here.'],
+ ['weird', 'There was a weird noise in the attic.'], ['vocabulary', 'Reading helps you build your vocabulary.']]},
+{id:'y7science', track:'y56', name:'Science words', kid:'Many science words come from Greek and Latin. Say them in parts to spell them: pho-to-syn-the-sis.', words:[
+ ['conclusion', 'Write a conclusion at the end of your report.'], ['hypothesis', 'Write your hypothesis before you start.'], ['photosynthesis', 'Plants make food by photosynthesis.'],
+ ['chemical', 'Wear goggles when you use the chemical.'], ['oxygen', 'We breathe in oxygen.'], ['organism', 'A bacterium is a tiny organism.'],
+ ['microscope', 'We looked at the leaf under a microscope.'], ['evaporate', 'Puddles evaporate in the sun.'], ['particle', 'Every particle in a solid is packed tightly.'],
+ ['laboratory', 'The laboratory has long benches and sinks.'], ['analyse', 'Analyse your results carefully.']]},
+{id:'y7maths', track:'y56', name:'Maths words', kid:'The words you meet in maths lessons. Watch the silent letters and the double letters: parallel has two l’s together and one on its own.', words:[
+ ['parallel', 'Railway lines are parallel.'], ['perpendicular', 'The two lines are perpendicular.'], ['isosceles', 'An isosceles triangle has two equal sides.'],
+ ['circumference', 'Measure the circumference of the circle.'], ['diameter', 'The diameter goes right across the middle.'], ['equation', 'Solve the equation to find x.'],
+ ['probability', 'The probability of rolling a six is one in six.'], ['symmetrical', 'A butterfly is symmetrical.'], ['estimate', 'Estimate the answer first.'],
+ ['horizontal', 'Draw a horizontal line across the page.'], ['vertical', 'The cliff was almost vertical.']]},
+{id:'y7humanities', track:'y56', name:'History and geography words', kid:'Words for the past and for places. Look for parts you know: medi + eval, popul + ation, revolu + tion.', words:[
+ ['monarchy', 'The United Kingdom has a monarchy.'], ['peasant', 'A medieval peasant worked on the land.'], ['climate', 'The climate is getting warmer.'],
+ ['medieval', 'We visited a medieval castle.'], ['democracy', 'In a democracy people vote for their leaders.'], ['empire', 'The Roman Empire was huge.'],
+ ['continent', 'Africa is a continent.'], ['population', 'The population of the town is growing.'], ['volcano', 'The volcano erupted last year.'],
+ ['source', 'Use more than one source for your project.'], ['revolution', 'The revolution changed the country forever.']]},
+{id:'ally', track:'y56', name:'Words ending in -ally', kid:'If the word ends in -ic, add -ally, not -ly: basic, basically. Public is the odd one out: publicly.', words:[
+ ['realistically', 'Realistically, we will not finish today.'], ['dramatically', 'The weather changed dramatically.'], ['frantically', 'She searched frantically for her keys.'],
+ ['automatically', 'The doors open automatically.'], ['historically', 'The town is historically important.'], ['scientifically', 'Test your idea scientifically.'],
+ ['enthusiastically', 'The crowd cheered enthusiastically.'], ['publicly', 'The winner was thanked publicly.']]},
 ],
 lists: {
 // Years 3 and 4 statutory word list (all 100 entries, with the forms in brackets as their own words).

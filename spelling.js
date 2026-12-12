@@ -102,8 +102,9 @@ window.TTCSpell = function(X){
   function newToday(){
     const s = st(), d = today();
     if (s.intro[d]) return s.intro[d];
-    // Hughie: 4 new words a day since 11 Dec 2026 (Sam: "he needs more spelling words"; he was getting 2 a day right every time)
-    const want = younger() ? [2, 2] : [3, 2], out = [], short = a => younger() ? a.slice().sort((x, y) => x[0].length - y[0].length) : a;
+    // Hughie: 4 new words a day since 11 Dec 2026 (Sam: "he needs more spelling words"; he was getting 2 a day right every time).
+    // Jessica: 7 a day since 12 Dec 2026 (Sam: "give Jessica more spelling words too"; it was 5).
+    const want = younger() ? [2, 2] : [4, 3], out = [], short = a => younger() ? a.slice().sort((x, y) => x[0].length - y[0].length) : a;
     for (const o of school()) if (out.length < want[0] + want[1] && !rec(o.w)) out.push(o.w);
     const r = currentRule(); for (const [w] of short(r ? r.words : [])) { if (out.length >= want[0]) break; if (!rec(w) && !out.includes(w)) out.push(w); }
     let m = 0; for (const [w] of short(SP.lists[track()])) { if (m >= want[1]) break; if (!rec(w) && !out.includes(w) && !WORDS.get(w.toLowerCase()).rule) { out.push(w); m++; } }
