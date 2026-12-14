@@ -203,7 +203,7 @@ async function onRemoteChange(){
     if (fresh) { S.me = fresh; applySkin(fresh); }
     // Never swap the record out mid-session (a game, spelling or fractions): words and answers from this session not yet
     // saved would be lost. Spelling did, so new words never stuck (9 Dec 2026). The next sync after it ends reloads it.
-    if (!S.play && !S.sp && !S.fd) {
+    if (!S.play && !S.sp && !S.fd && !(S.screen === 'game' && (gameTimer || gameInst))) {
       const d = await loadPlayerData(S.me.id);
       S.prog = d.prog; S.sessions = d.sessions; S.logins = d.logins;
       const cur = d.logs.find(l => l.id === `${S.me.id}-${monthStr()}`);
@@ -1891,7 +1891,9 @@ async function startGame(){
   let ticks = 0;
   gameTimer = setInterval(() => {
     if (document.visibilityState !== 'visible') return;
-    if (dailyClock()) { if (p.gameDay !== dayStr()) { p.gameDay = dayStr(); p.gameDayMs = 0; } p.gameDayMs = (p.gameDayMs || 0) + 1000; } else p.gameMs = (p.gameMs || 0) + 1000;
+    // A game left open past midnight ends: tomorrow's minutes wait for tomorrow's Daily Challenge (14 Dec 2026).
+    if (dailyClock() && p.gameDay !== dayStr()) { stopGame(); saveProg().catch(saveFail); go('home'); toast("It's a new day! Do today's Daily Challenge to play Spell Strike again."); return; }
+    if (dailyClock()) p.gameDayMs = (p.gameDayMs || 0) + 1000; else p.gameMs = (p.gameMs || 0) + 1000;
     ticks++;
     const left = gameLeftMs(p), el = document.getElementById('game-clock');
     if (el) el.textContent = `${Math.max(1, Math.ceil(left / 60000))} min left`;

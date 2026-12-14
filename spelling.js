@@ -98,13 +98,17 @@ window.TTCSpell = function(X){
     if (ok) { r.c++; if (r.last !== today()) { r.b = Math.min(MASTER, r.b + 1); r.last = today(); r.due = addDays(today(), r.b >= MASTER ? 30 : INTERVALS[r.b]); if (r.b >= MASTER && !r.m) { r.m = Date.now(); return 'mastered'; } } }
     else { r.b = 1; r.due = addDays(today(), 1); r.wrong = (r.wrong || 0) + 1; r.m = 0; }
   }
+  const dueWords = () => Object.entries(st().words).filter(([, r]) => r.b >= 1 && r.due <= today()).sort((a, b) => a[1].b - b[1].b || a[1].due.localeCompare(b[1].due)).map(([k]) => info(k).w);
   // Today's new words: from the current rule, plus from the statutory list (school words first). Fixed once chosen.
   function newToday(){
     const s = st(), d = today();
     if (s.intro[d]) return s.intro[d];
     // Hughie: 4 new words a day since 11 Dec 2026 (Sam: "he needs more spelling words"; he was getting 2 a day right every time).
     // Jessica: 7 a day since 12 Dec 2026 (Sam: "give Jessica more spelling words too"; it was 5).
-    const want = younger() ? [2, 2] : [4, 3], out = [], short = a => younger() ? a.slice().sort((x, y) => x[0].length - y[0].length) : a;
+    // Hughie: when few of his words are due back, up to 2 more from the rule instead of repeating words that are not due
+    // (Sam, 14 Dec 2026: "why does hughie still have gently and sadly...the words dont seem to have changed").
+    const extra = younger() ? Math.max(0, Math.min(2, 10 - 4 - dueWords().length)) : 0;
+    const want = younger() ? [2 + extra, 2] : [4, 3], out = [], short = a => younger() ? a.slice().sort((x, y) => x[0].length - y[0].length) : a;
     for (const o of school()) if (out.length < want[0] + want[1] && !rec(o.w)) out.push(o.w);
     const r = currentRule(); for (const [w] of short(r ? r.words : [])) { if (out.length >= want[0]) break; if (!rec(w) && !out.includes(w)) out.push(w); }
     let m = 0; for (const [w] of short(SP.lists[track()])) { if (m >= want[1]) break; if (!rec(w) && !out.includes(w) && !WORDS.get(w.toLowerCase()).rule) { out.push(w); m++; } }
@@ -117,7 +121,7 @@ window.TTCSpell = function(X){
   // then recent words to fill it up.
   function dailyItems(){
     const size = younger() ? 10 : 15, nw = newToday().filter(w => !rec(w) || rec(w).b === 0);
-    const dueW = Object.entries(st().words).filter(([, r]) => r.b >= 1 && r.due <= today()).sort((a, b) => a[1].b - b[1].b || a[1].due.localeCompare(b[1].due)).map(([k]) => info(k).w);
+    const dueW = dueWords();
     const pick = [...dueW.slice(0, Math.max(0, size - nw.length))];
     for (const w of shuffle(known())) { if (pick.length >= size - nw.length) break; if (!pick.includes(w)) pick.push(w); }
     // each new word is seen first, then asked from sound once the others have been seen, with the older words in between
